@@ -53,3 +53,40 @@ def get_accent_from_languages(languages: dict[str, float]) -> str:
         return DEFAULT_COLOR
     top_lang = max(languages, key=languages.get)
     return get_language_color(top_lang)
+
+
+# ---------------------------------------------------------------------------
+# Editorial palette for the README cards (mirrors the tokens in style.css.j2)
+# ---------------------------------------------------------------------------
+
+EDITORIAL_PALETTES: dict[str, dict[str, str]] = {
+    "dark": {
+        "bg": "#17130c", "bg2": "#20190f", "fg": "#f1e9db", "fg_mid": "#cabfac",
+        "fg_dim": "#998e7c", "border": "#342a1b", "border_strong": "#453923",
+        "accent": "#ff6a3c",
+    },
+    "light": {
+        "bg": "#f7f3ea", "bg2": "#efe7d7", "fg": "#1c1813", "fg_mid": "#4c4539",
+        "fg_dim": "#847b6b", "border": "#e4dccb", "border_strong": "#d2c7b0",
+        "accent": "#dd4d27",
+    },
+}
+
+# System stacks only: GitHub serves README images without external fonts, so the
+# site's Instrument Serif / DM Sans / JetBrains Mono are named first and fall back.
+SVG_SERIF = "'Instrument Serif', Georgia, 'Times New Roman', serif"
+SVG_SANS = "'DM Sans', system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif"
+SVG_MONO = "'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace"
+
+
+def editorial_palette(theme: str, accent_override: str | None = None) -> dict[str, str]:
+    """Palette for one card variant. ``theme`` is "light" or anything else (dark)."""
+    palette = dict(EDITORIAL_PALETTES["light" if theme == "light" else "dark"])
+    if accent_override:
+        palette["accent"] = accent_override
+    # Text on an accent fill: white on the light accent, ink on the lighter dark
+    # accent (white on #ff6a3c is under 3:1). A custom accent keeps white, as the site does.
+    palette["on_accent"] = (
+        palette["bg"] if (theme != "light" and not accent_override) else "#ffffff"
+    )
+    return palette

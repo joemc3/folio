@@ -1,63 +1,30 @@
-{% if theme == "light" %}
-{% set bg = "#f8f7f4" %}
-{% set fg = "#2a2a30" %}
-{% set fg_bright = "#111115" %}
-{% set fg_dim = "#6e6e78" %}
-{% set border = "#d8d8e0" %}
-{% else %}
-{% set bg = "#151519" %}
-{% set fg = "#e0e0e6" %}
-{% set fg_bright = "#f5f5f8" %}
-{% set fg_dim = "#888899" %}
-{% set border = "#303040" %}
-{% endif %}
-{% set mono = "ui-monospace, 'Cascadia Code', 'Source Code Pro', Menlo, Consolas, monospace" %}
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 230" fill="none">
-  <rect width="800" height="230" fill="{{ bg }}"/>
+{#- Masthead card: the site's first screen, as a README image. System fonts only (GitHub strips external ones). -#}
+{% set full_name = (profile.name if profile and profile.name else (user.name or user.login)) or "?" %}
+{% set first = (full_name.split() or ["?"])[0] %}
+{% set size = [(640 / (first | length * 0.56)) | int, 92] | min %}
+{% set base = 60 + (size * 0.82) | int %}
+{% set tag_lines = ((profile.tagline | truncate(110, True, "…") | wordwrap(46)).split("\n"))[:2] if profile and profile.tagline else [] %}
+{% set site = user.login ~ ".github.io/" ~ user.login %}
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 292" width="800" height="292" role="img" aria-label="{{ full_name | e }}">
+  <title>{{ full_name | e }}</title>
+  <rect x="0.5" y="0.5" width="799" height="291" rx="10" fill="{{ pal.bg }}" stroke="{{ pal.border }}"/>
 
-  <!-- Name & tagline -->
-  <text x="40" y="55" font-family="{{ mono }}" font-size="28" font-weight="700" fill="{{ fg_bright }}">{{ profile.name }}</text>
-  <text x="40" y="82" font-family="{{ mono }}" font-size="14" fill="{{ fg }}">{{ profile.tagline }}</text>
+  <text x="40" y="46" font-family="{{ svg_mono }}" font-size="12" letter-spacing="2" fill="{{ pal.fg_dim }}">PORTFOLIO — {{ generated_at[:4] }}</text>
+  {% if profile and profile.available_for_work %}
+  <text x="760" y="46" text-anchor="end" font-family="{{ svg_mono }}" font-size="12" letter-spacing="2" fill="{{ pal.accent }}">● AVAILABLE FOR WORK</text>
+  {% endif %}
 
-  <!-- Accent line -->
-  <line x1="40" y1="105" x2="760" y2="105" stroke="{{ accent }}" stroke-width="1" opacity="0.4"/>
-
-  <!-- Language bar -->
-  {% if stats.languages %}
-  {% set ns = namespace(offset=0) %}
-  {% for lang, pct in stats.languages.items() %}
-  {% set seg_width = (pct / 100 * 720) | round | int %}
-  <rect x="{{ 40 + ns.offset }}" y="120" width="{{ seg_width }}" height="4" fill="{{ lang_color(lang) }}"/>
-  {% set ns.offset = ns.offset + seg_width + 2 %}
+  <text x="40" y="{{ base }}" font-family="{{ svg_serif }}" font-size="{{ size }}" letter-spacing="-2" fill="{{ pal.fg }}">{{ first | e }}</text>
+  {% for line in tag_lines %}
+  <text x="40" y="{{ base + 42 + loop.index0 * 30 }}" font-family="{{ svg_serif }}" font-style="italic" font-size="25" fill="{{ pal.fg_mid }}">{{ line | e }}</text>
   {% endfor %}
-  {% set ns.lx = 40 %}
-  {% for lang, pct in stats.languages.items() %}
-  <rect x="{{ ns.lx }}" y="138" width="8" height="8" fill="{{ lang_color(lang) }}"/>
-  <text x="{{ ns.lx + 12 }}" y="146" font-family="{{ mono }}" font-size="10" fill="{{ fg_dim }}">{{ lang }} {{ pct }}%</text>
-  {% set ns.lx = ns.lx + (lang | length * 7) + (pct | string | length * 7) + 32 %}
-  {% endfor %}
-  {% endif %}
 
-  <!-- Stats row -->
-  {% set stat_y = 190 %}
-  {% set stat_label_y = 210 %}
-  {% set sx = namespace(x=40) %}
-  {% if "commits" in stats_show %}
-  <text x="{{ sx.x }}" y="{{ stat_y }}" font-family="{{ mono }}" font-size="22" font-weight="700" fill="{{ fg_bright }}">{{ stats.commits }}</text>
-  <text x="{{ sx.x }}" y="{{ stat_label_y }}" font-family="{{ mono }}" font-size="9" fill="{{ fg_dim }}" letter-spacing="1">COMMITS</text>
-  {% set sx.x = sx.x + 120 %}
-  {% endif %}
-  {% if "pull_requests" in stats_show %}
-  <text x="{{ sx.x }}" y="{{ stat_y }}" font-family="{{ mono }}" font-size="22" font-weight="700" fill="{{ fg_bright }}">{{ stats.pull_requests }}</text>
-  <text x="{{ sx.x }}" y="{{ stat_label_y }}" font-family="{{ mono }}" font-size="9" fill="{{ fg_dim }}" letter-spacing="1">PRs</text>
-  {% set sx.x = sx.x + 100 %}
-  {% endif %}
-  {% if "issues" in stats_show %}
-  <text x="{{ sx.x }}" y="{{ stat_y }}" font-family="{{ mono }}" font-size="22" font-weight="700" fill="{{ fg_bright }}">{{ stats.issues }}</text>
-  <text x="{{ sx.x }}" y="{{ stat_label_y }}" font-family="{{ mono }}" font-size="9" fill="{{ fg_dim }}" letter-spacing="1">ISSUES</text>
-  {% set sx.x = sx.x + 100 %}
-  {% endif %}
+  <circle cx="708" cy="{{ base - 26 }}" r="49" fill="{{ pal.accent }}"/>
+  <text x="708" y="{{ base - 10 }}" text-anchor="middle" font-family="{{ svg_serif }}" font-size="46" fill="{{ pal.on_accent }}">{{ first[0] | upper | e }}</text>
 
-  <!-- CTA -->
-  <text x="620" y="{{ stat_label_y }}" font-family="{{ mono }}" font-size="11" fill="{{ accent }}">→ Full Profile</text>
+  <line x1="40" y1="232" x2="760" y2="232" stroke="{{ pal.fg }}" stroke-width="2"/>
+
+  <rect x="40" y="248" width="148" height="34" rx="11" fill="{{ pal.accent }}"/>
+  <text x="114" y="270" text-anchor="middle" font-family="{{ svg_sans }}" font-size="14" font-weight="600" fill="{{ pal.on_accent }}">Full profile ↗</text>
+  <text x="760" y="270" text-anchor="end" font-family="{{ svg_mono }}" font-size="12" fill="{{ pal.fg_dim }}">{{ site | e }}</text>
 </svg>

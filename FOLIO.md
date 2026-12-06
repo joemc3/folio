@@ -22,7 +22,7 @@ Folio is a CLI tool that builds your GitHub profile page. This repo **is** your 
 | Command | What it does |
 |---|---|
 | `folio init` | Interactive setup wizard — creates `.profile.yml` |
-| `folio generate` | Fetch GitHub data, run AI summaries, write README.md and dist/ |
+| `folio generate` | Fetch GitHub data, run AI summaries, write README.md and dist/ (site, plus light and dark README cards in `dist/light/` and `dist/dark/`) |
 | `folio preview` | Serve the generated HTML site locally |
 | `folio status` | Show what would change without generating |
 | `folio cache clear` | Clear the AI summary cache |

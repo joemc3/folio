@@ -256,7 +256,7 @@ class TestRenderReadme:
 
         # Should have hero SVG link and CTA
         assert "hero.svg" in result
-        assert "Full Profile" in result
+        assert "Full profile" in result
         # Should NOT list individual repos
         assert "public-project" not in result
         assert "secret-tool" not in result
@@ -484,3 +484,171 @@ class TestAllZeroActivity:
         html = render_profile(data, _make_config())
         assert "0 contributions" in html
         assert html.count('class="heat-cell" data-level="0"') >= 7
+
+
+# ---------------------------------------------------------------------------
+# Tests: README and SVG cards in the Editorial look
+# ---------------------------------------------------------------------------
+
+import xml.etree.ElementTree as ET
+
+CARDS = ["hero", "stats_card", "language_chart"]
+
+
+def _card_config(theme="auto", accent=None, name="Test Developer", show=None, available=False):
+    return ProfileConfig.model_validate({
+        "profile": {"name": name, "tagline": "Building cool things", "social": {},
+                    "available_for_work": available},
+        "ai": {"provider": "anthropic", "model": "claude-sonnet-4-6"},
+        "theme": {"name": theme, "accent": accent},
+        "stats": {"range": "3mo",
+                  "show": ["commits", "pull_requests", "issues", "streak", "top_languages"]
+                  if show is None else show},
+    })
+
+
+def _card_data(languages=None):
+    data = _make_enriched_data()
+    data.stats.languages = languages or {"Python": 60.0, "Go": 30.0, "TypeScript": 10.0}
+    return data
+
+
+def _svg(card, variant, config=None, data=None):
+    from folio.render import render_svg
+    return render_svg(f"{card}.svg.j2", data or _card_data(), config or _card_config(), variant=variant)
+
+
+class TestReadmeCards:
+    @pytest.mark.parametrize("variant", ["light", "dark"])
+    @pytest.mark.parametrize("card", CARDS)
+    def test_card_is_well_formed_svg(self, card, variant):
+        root = ET.fromstring(_svg(card, variant))
+        assert root.tag == "{http://www.w3.org/2000/svg}svg"
+        assert root.get("viewBox")
+
+    @pytest.mark.parametrize("card", CARDS)
+    def test_card_uses_nothing_github_strips(self, card):
+        # README images render as <img>: no scripts, no foreign content, no external
+        # fonts/styles/images, no animation.
+        svg = _svg(card, "dark").lower()
+        for banned in ("<script", "<foreignobject", "@import", "@font-face", "<style",
+                       "http://", "https://", "<image", "<animate", "onload=", "javascript:"):
+            if banned == "http://":
+                svg = svg.replace("http://www.w3.org/2000/svg", "")
+            assert banned not in svg, banned
+
+    def test_hostile_name_and_tagline_cannot_break_the_svg(self):
+        config = _card_config(name='A&B <script>alert(1)</script> "q"')
+        config.profile.tagline = "5 < 6 & 7 > 3 </text><script>"
+        svg = _svg("hero", "light", config)
+        root = ET.fromstring(svg)           # still well-formed
+        assert "<script" not in svg
+        assert "&amp;" in svg
+
+    def test_variants_use_the_editorial_tokens_of_the_site(self):
+        from folio.render import render_style
+        css = render_style(_card_data(), _card_config())
+        light, dark = _svg("hero", "light"), _svg("hero", "dark")
+        for token in ("#f7f3ea", "#1c1813", "#dd4d27"):
+            assert token in light and token in css
+        for token in ("#17130c", "#f1e9db", "#ff6a3c"):
+            assert token in dark and token in css
+        assert "#dd4d27" not in dark and "#ff6a3c" not in light
+
+    def test_every_palette_value_is_in_the_stylesheet(self):
+        from folio.colors import EDITORIAL_PALETTES
+        from folio.render import render_style
+        css = render_style(_card_data(), _card_config()).lower()
+        for name, palette in EDITORIAL_PALETTES.items():
+            for key, value in palette.items():
+                assert value in css, f"{name}.{key} {value} drifted from style.css.j2"
+
+    def test_text_on_accent_is_readable_in_both_variants(self):
+        def lum(h):
+            h = h.lstrip("#")
+            c = [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]
+            c = [x / 12.92 if x <= 0.03928 else ((x + 0.055) / 1.055) ** 2.4 for x in c]
+            return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+
+        def contrast(a, b):
+            la, lb = sorted((lum(a), lum(b)), reverse=True)
+            return (la + 0.05) / (lb + 0.05)
+
+        from folio.colors import editorial_palette
+        for theme in ("light", "dark"):
+            p = editorial_palette(theme)
+            assert contrast(p["on_accent"], p["accent"]) >= 4.0, theme
+            assert contrast(p["fg"], p["bg"]) >= 7, theme
+            assert contrast(p["fg_dim"], p["bg"]) >= 3.5, theme   # the site's own secondary-label token
+
+    def test_custom_accent_reaches_the_cards(self):
+        svg = _svg("hero", "dark", _card_config(accent="#2d6a4f"))
+        assert "#2d6a4f" in svg and "#ff6a3c" not in svg
+
+    def test_available_badge_only_when_set(self):
+        assert "AVAILABLE FOR WORK" in _svg("hero", "light", _card_config(available=True))
+        assert "AVAILABLE FOR WORK" not in _svg("hero", "light", _card_config(available=False))
+
+    def test_no_stars_in_any_card(self):
+        for card in CARDS:
+            assert "star" not in _svg(card, "dark").lower()
+
+    def test_stats_card_shows_only_the_configured_stats(self):
+        svg = _svg("stats_card", "light", _card_config(show=["commits", "issues"]))
+        assert "COMMITS" in svg and "ISSUES" in svg
+        assert "PULL REQUESTS" not in svg and "STREAK" not in svg
+
+    def test_stats_and_language_cards_render_empty_when_not_configured(self):
+        assert _svg("stats_card", "light", _card_config(show=["top_languages"])).strip() == ""
+        assert _svg("language_chart", "light", _card_config(show=["commits"])).strip() == ""
+        assert _svg("language_chart", "light", data=_card_data()).strip() != ""
+
+    def test_many_long_language_names_wrap_inside_the_card(self):
+        langs = {f"A-rather-long-language-{i}": 10.0 for i in range(8)}
+        svg = _svg("language_chart", "dark", data=_card_data(langs))
+        root = ET.fromstring(svg)
+        height = int(root.get("height"))
+        for rect in root.iter("{http://www.w3.org/2000/svg}rect"):
+            if rect.get("rx") == "15":                     # a pill
+                x, w, y = float(rect.get("x")), float(rect.get("width")), float(rect.get("y"))
+                assert x + w <= 761 and y + 30 <= height
+
+    def test_long_first_name_is_scaled_down(self):
+        short = _svg("hero", "light", _card_config(name="Joe Smith"))
+        long_ = _svg("hero", "light", _card_config(name="Bartholomew-Alexander Smith"))
+        size = lambda svg: int(re.search(r'font-size="(\d+)" letter-spacing="-2"', svg).group(1))
+        assert size(long_) < size(short) == 92
+
+
+class TestReadmeEditorial:
+    def test_auto_theme_picks_light_or_dark_for_each_card(self):
+        from folio.render import render_readme
+        md = render_readme(_card_data(), _card_config(theme="auto"))
+        for card in CARDS:
+            assert f'srcset="dist/dark/{card}.svg"' in md
+            assert f'src="dist/light/{card}.svg"' in md
+        assert "prefers-color-scheme: dark" in md
+
+    @pytest.mark.parametrize("theme", ["light", "dark"])
+    def test_explicit_theme_points_at_that_variant_only(self, theme):
+        from folio.render import render_readme
+        md = render_readme(_card_data(), _card_config(theme=theme))
+        assert f"dist/{theme}/hero.svg" in md
+        other = "dark" if theme == "light" else "light"
+        assert f"dist/{other}/" not in md and "<picture>" not in md
+
+    def test_cards_without_content_are_not_referenced(self):
+        from folio.render import render_readme
+        md = render_readme(_card_data(), _card_config(show=[]))
+        assert "hero.svg" in md
+        assert "stats_card" not in md and "language_chart" not in md
+
+    def test_hero_links_to_the_site_and_alt_is_escaped(self):
+        from folio.render import render_readme
+        md = render_readme(_card_data(), _card_config(name='A&B "q"'))
+        assert md.count("https://testdev.github.io/testdev/") == 2
+        assert 'alt="A&amp;B &#34;q&#34;"' in md
+
+    def test_no_blank_line_runs(self):
+        from folio.render import render_readme
+        assert "\n\n\n" not in render_readme(_card_data(), _card_config())

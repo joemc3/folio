@@ -322,3 +322,48 @@ class TestUnknownStatWarning:
         assert result.exception is None or isinstance(result.exception, SystemExit)
         assert "[/x]" in result.output
         assert "[bold]y" in result.output
+
+
+# ---------------------------------------------------------------------------
+# README cards on disk
+# ---------------------------------------------------------------------------
+
+class TestRenderedCards:
+    @staticmethod
+    def _inputs(theme, show):
+        from folio.config import ProfileConfig
+        from tests.test_render import _make_enriched_data
+        data = _make_enriched_data()
+        data.stats.languages = {"Python": 70.0, "Go": 30.0}
+        cfg = ProfileConfig.model_validate({
+            "profile": {"name": "Test", "social": {}},
+            "ai": {"provider": "anthropic", "model": "x"},
+            "theme": {"name": theme}, "stats": {"show": show},
+        })
+        return data, cfg
+
+    def test_auto_theme_writes_light_and_dark_for_every_card(self, tmp_path):
+        from folio.cli import _render_svg_components
+        data, cfg = self._inputs("auto", ["commits", "top_languages"])
+        _render_svg_components(data, cfg, tmp_path)
+        written = sorted(str(p.relative_to(tmp_path)) for p in (tmp_path / "dist").rglob("*.svg"))
+        assert written == [f"dist/{v}/{c}.svg" for v in ("dark", "light")
+                           for c in ("hero", "language_chart", "stats_card")]
+        assert "#17130c" in (tmp_path / "dist/dark/hero.svg").read_text()
+        assert "#f7f3ea" in (tmp_path / "dist/light/hero.svg").read_text()
+
+    def test_explicit_theme_writes_one_variant_and_skips_empty_cards(self, tmp_path):
+        from folio.cli import _render_svg_components
+        data, cfg = self._inputs("light", [])
+        _render_svg_components(data, cfg, tmp_path)
+        written = [str(p.relative_to(tmp_path)) for p in (tmp_path / "dist").rglob("*.svg")]
+        assert written == ["dist/light/hero.svg"]
+
+    def test_every_file_the_readme_references_is_written(self, tmp_path):
+        import re
+        from folio.cli import _render_svg_components
+        from folio.render import render_readme
+        data, cfg = self._inputs("auto", ["commits", "top_languages"])
+        _render_svg_components(data, cfg, tmp_path)
+        for ref in re.findall(r'(?:src|srcset)="(dist/[^"]+)"', render_readme(data, cfg)):
+            assert (tmp_path / ref).is_file(), ref
