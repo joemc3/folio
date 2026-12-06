@@ -12,6 +12,7 @@ from typing import Optional
 
 import typer
 from rich.console import Console
+from rich.markup import escape
 from rich.progress import Progress, SpinnerColumn, TextColumn
 
 from folio.config import (
@@ -53,6 +54,12 @@ console = Console()
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+
+def _print_config_warnings(cfg: ProfileConfig) -> None:
+    """Show config entries that were ignored, so a dropped stat is never silent."""
+    for message in cfg.warnings():
+        console.print(f"[yellow]Warning:[/yellow] {escape(message)}")
+
 
 _COMPONENT_TEMPLATES = [
     ("hero.svg.j2", "dist/hero.svg"),
@@ -155,6 +162,7 @@ def generate(
         except FileNotFoundError as exc:
             console.print(f"[red]Error:[/red] {exc}")
             raise typer.Exit(1)
+        _print_config_warnings(cfg)
         progress.update(task, description="[green]Config loaded[/green]")
 
         # 2. Fetch GitHub data
@@ -483,6 +491,7 @@ def status(
     except FileNotFoundError as exc:
         console.print(f"[red]Error:[/red] {exc}")
         raise typer.Exit(1)
+    _print_config_warnings(cfg)
 
     with Progress(
         SpinnerColumn(),

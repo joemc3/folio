@@ -138,11 +138,72 @@ class TestStatsSectionShow:
         stats = StatsSection(show=[stat])
         assert stat in stats.show
 
-    def test_invalid_stat_raises(self):
+    def test_normal_list_kept_whole_with_no_warning(self):
+        from folio.config import ProfileConfig, AISection, StatsSection
+        stats = StatsSection(show=["commits", "streak", "top_languages"])
+        assert stats.show == ["commits", "streak", "top_languages"]
+        assert stats.dropped_stats == []
+        cfg = ProfileConfig(ai=AISection(provider="anthropic", model="m"), stats=stats)
+        assert cfg.warnings() == []
+
+    def test_removed_stat_stars_earned_is_dropped_with_warning(self):
+        from folio.config import ProfileConfig, AISection, StatsSection
+        stats = StatsSection(show=["commits", "stars_earned", "issues"])
+        assert stats.show == ["commits", "issues"]
+        assert stats.dropped_stats == ["stars_earned"]
+        cfg = ProfileConfig(ai=AISection(provider="anthropic", model="m"), stats=stats)
+        warnings = cfg.warnings()
+        assert len(warnings) == 1
+        assert "stars_earned" in warnings[0] and "dropped" in warnings[0]
+
+    def test_misspelt_stat_is_dropped_with_warning(self):
+        from folio.config import ProfileConfig, AISection, StatsSection
+        stats = StatsSection(show=["comits", "streak"])
+        assert stats.show == ["streak"]
+        cfg = ProfileConfig(ai=AISection(provider="anthropic", model="m"), stats=stats)
+        warnings = cfg.warnings()
+        assert len(warnings) == 1 and "comits" in warnings[0]
+
+    def test_all_unknown_list_leaves_empty_show_and_one_warning_each(self):
+        from folio.config import ProfileConfig, AISection, StatsSection
+        stats = StatsSection(show=["stars_earned", "bad_stat"])
+        assert stats.show == []
+        cfg = ProfileConfig(ai=AISection(provider="anthropic", model="m"), stats=stats)
+        assert len(cfg.warnings()) == 2
+
+    def test_non_string_entry_is_dropped_not_crashed(self):
+        from folio.config import StatsSection
+        stats = StatsSection(show=["commits", 5, {"a": 1}])
+        assert stats.show == ["commits"]
+        assert len(stats.dropped_stats) == 2
+
+    def test_show_that_is_not_a_list_still_fails(self):
         from folio.config import StatsSection
         from pydantic import ValidationError
         with pytest.raises(ValidationError):
-            StatsSection(show=["bad_stat"])
+            StatsSection(show="commits")
+
+    def test_bad_range_with_bad_stat_still_fails(self):
+        from folio.config import StatsSection
+        from pydantic import ValidationError
+        with pytest.raises(ValidationError):
+            StatsSection(range="2yr", show=["stars_earned"])
+
+    def test_dropped_stats_not_serialised(self):
+        from folio.config import StatsSection
+        stats = StatsSection(show=["stars_earned"])
+        assert "dropped_stats" not in stats.model_dump()
+
+    def test_load_config_with_stars_earned_in_yaml(self, tmp_path):
+        from folio.config import load_config
+        cfg_file = tmp_path / "p.yml"
+        cfg_file.write_text(
+            "ai:\n  provider: anthropic\n  model: m\n"
+            "stats:\n  show:\n    - commits\n    - stars_earned\n"
+        )
+        config = load_config(cfg_file)
+        assert config.stats.show == ["commits"]
+        assert "stars_earned" in config.warnings()[0]
 
 
 # ---------------------------------------------------------------------------
@@ -288,11 +349,12 @@ def test_activity_range_rejects_invalid():
     with pytest.raises(ValueError, match="activity_range"):
         StatsSection(activity_range="2yr")
 
-def test_stars_earned_no_longer_valid_stat():
-    import pytest
-    from folio.config import StatsSection
-    with pytest.raises(ValueError, match="stars_earned"):
-        StatsSection(show=["stars_earned"])
+def test_stars_earned_is_no_longer_a_stat_and_is_dropped():
+    from folio.config import StatsSection, VALID_STATS
+    assert "stars_earned" not in VALID_STATS
+    stats = StatsSection(show=["stars_earned"])
+    assert stats.show == []
+    assert stats.dropped_stats == ["stars_earned"]
 
 def test_profile_available_for_work_and_email_defaults():
     from folio.config import ProfileSection

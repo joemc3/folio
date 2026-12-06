@@ -256,3 +256,71 @@ class TestCacheClearSingleRepo:
             )
 
         assert "myuser/myrepo" in result.output
+
+
+# ---------------------------------------------------------------------------
+# Dropped (unknown) stats reach the user
+# ---------------------------------------------------------------------------
+
+_STARS_CONFIG = (
+    "ai:\n  provider: anthropic\n  model: m\n"
+    "stats:\n  show:\n    - commits\n    - stars_earned\n"
+)
+
+
+class TestUnknownStatWarning:
+    def test_generate_warns_and_exits_zero_when_stat_dropped(self, tmp_path):
+        cfg_file = tmp_path / ".profile.yml"
+        cfg_file.write_text(_STARS_CONFIG)
+
+        with (
+            patch("folio.cli.fetch_github_data", return_value=_make_mock_github_data()),
+            patch("folio.cli.enrich_data", return_value=_make_mock_enriched()),
+            patch("folio.cli.SummaryCache"),
+            patch("folio.cli.render_readme", return_value="# README"),
+            patch("folio.cli.render_profile", return_value="<html></html>"),
+            patch("folio.cli.render_style", return_value="body {}"),
+            patch("folio.cli.render_svg", return_value="<svg/>"),
+            patch("folio.cli.push_profile"),
+        ):
+            result = runner.invoke(
+                app, ["generate", "--no-ai", "--config", str(cfg_file)], catch_exceptions=False
+            )
+
+        assert result.exit_code == 0, result.output
+        assert "Warning" in result.output
+        assert "stars_earned" in result.output
+        assert "dropped" in result.output
+
+    def test_status_warns_when_stat_dropped(self, tmp_path):
+        cfg_file = tmp_path / ".profile.yml"
+        cfg_file.write_text(_STARS_CONFIG)
+
+        with patch("folio.cli.fetch_github_data", side_effect=RuntimeError("no token")):
+            result = runner.invoke(app, ["status", "--config", str(cfg_file)])
+
+        assert result.exit_code == 1  # reached the fetch step, which we made fail
+        assert "no token" in result.output
+        assert "stars_earned" in result.output
+        assert "dropped" in result.output
+
+    def test_no_warning_for_known_stats(self, tmp_path):
+        cfg_file = tmp_path / ".profile.yml"
+        cfg_file.write_text(
+            "ai:\n  provider: anthropic\n  model: m\nstats:\n  show:\n    - commits\n"
+        )
+        with patch("folio.cli.fetch_github_data", side_effect=RuntimeError("no token")):
+            result = runner.invoke(app, ["status", "--config", str(cfg_file)])
+        assert "Warning" not in result.output
+
+    def test_bracketed_stat_name_is_shown_not_parsed_as_markup(self, tmp_path):
+        cfg_file = tmp_path / ".profile.yml"
+        cfg_file.write_text(
+            "ai:\n  provider: anthropic\n  model: m\n"
+            "stats:\n  show:\n    - commits\n    - '[/x]'\n    - '[bold]y'\n"
+        )
+        with patch("folio.cli.fetch_github_data", side_effect=RuntimeError("no token")):
+            result = runner.invoke(app, ["status", "--config", str(cfg_file)])
+        assert result.exception is None or isinstance(result.exception, SystemExit)
+        assert "[/x]" in result.output
+        assert "[bold]y" in result.output
