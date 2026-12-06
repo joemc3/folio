@@ -299,6 +299,8 @@ class TestUnknownStatWarning:
         with patch("folio.cli.fetch_github_data", side_effect=RuntimeError("no token")):
             result = runner.invoke(app, ["status", "--config", str(cfg_file)])
 
+        assert result.exit_code == 1  # reached the fetch step, which we made fail
+        assert "no token" in result.output
         assert "stars_earned" in result.output
         assert "dropped" in result.output
 
@@ -310,3 +312,15 @@ class TestUnknownStatWarning:
         with patch("folio.cli.fetch_github_data", side_effect=RuntimeError("no token")):
             result = runner.invoke(app, ["status", "--config", str(cfg_file)])
         assert "Warning" not in result.output
+
+    def test_bracketed_stat_name_is_shown_not_parsed_as_markup(self, tmp_path):
+        cfg_file = tmp_path / ".profile.yml"
+        cfg_file.write_text(
+            "ai:\n  provider: anthropic\n  model: m\n"
+            "stats:\n  show:\n    - commits\n    - '[/x]'\n    - '[bold]y'\n"
+        )
+        with patch("folio.cli.fetch_github_data", side_effect=RuntimeError("no token")):
+            result = runner.invoke(app, ["status", "--config", str(cfg_file)])
+        assert result.exception is None or isinstance(result.exception, SystemExit)
+        assert "[/x]" in result.output
+        assert "[bold]y" in result.output

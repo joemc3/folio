@@ -183,6 +183,12 @@ class TestStatsSectionShow:
         with pytest.raises(ValidationError):
             StatsSection(show="commits")
 
+    def test_bad_range_with_bad_stat_still_fails(self):
+        from folio.config import StatsSection
+        from pydantic import ValidationError
+        with pytest.raises(ValidationError):
+            StatsSection(range="2yr", show=["stars_earned"])
+
     def test_dropped_stats_not_serialised(self):
         from folio.config import StatsSection
         stats = StatsSection(show=["stars_earned"])
