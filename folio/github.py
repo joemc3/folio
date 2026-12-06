@@ -59,7 +59,6 @@ class StatsData:
     pull_requests: int = 0
     issues: int = 0
     streak_days: int = 0
-    stars_earned: int = 0
     languages: dict[str, float] = field(default_factory=dict)
     contribution_weeks: list = field(default_factory=list)   # list[list[ContribDay]]
     contribution_total: int = 0
@@ -279,9 +278,6 @@ def _fetch_stats(gh: Any, login: str, since: datetime | None, repos: list[RepoDa
     except Exception:
         issues = 0
 
-    # Stars earned (sum from fetched repos)
-    stars_earned = sum(r.stars for r in repos)
-
     # Languages aggregated (by occurrence, then normalized)
     lang_counts: dict[str, int] = {}
     for repo in repos:
@@ -297,7 +293,6 @@ def _fetch_stats(gh: Any, login: str, since: datetime | None, repos: list[RepoDa
         pull_requests=pull_requests,
         issues=issues,
         streak_days=0,
-        stars_earned=stars_earned,
         languages=languages,
     )
 

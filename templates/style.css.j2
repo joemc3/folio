@@ -124,7 +124,7 @@
 /* ── Explicit accent override (theme.accent hex) ── */
 :root, .theme-dark, .theme-light {
   --accent: {{ accent_override }};
-  --accent-ink: {{ accent_override }};
+  --accent-ink: color-mix(in srgb, {{ accent_override }} 82%, #000);
 }
 {% endif %}
 

@@ -87,7 +87,6 @@ def _make_stats() -> StatsData:
         pull_requests=25,
         issues=10,
         streak_days=7,
-        stars_earned=100,
         languages={"Python": 0.6, "Go": 0.3, "TypeScript": 0.1},
         contribution_weeks=[[ContribDay(count=(i % 5), level=(i % 5)) for i in range(7)]],
         contribution_total=42,
@@ -329,11 +328,38 @@ class TestEditorialProfile:
         assert "★" not in result
         assert "stars" not in result.lower()
 
-    def test_second_link_renders_when_present(self):
+    def test_name_links_to_live_site_and_code_links_to_github(self):
         from folio.render import render_profile
         result = render_profile(_make_enriched_data(), _make_config())
-        assert "View site" in result
-        assert "https://public-project.example" in result
+        # name -> live site, "Code" -> GitHub: two different destinations
+        assert re.search(r'<a class="work-name" href="https://public-project\.example">public-project</a>', result)
+        assert re.search(r'<a class="work-code" href="https://github\.com/testdev/public-project">', result)
+        # the site is not linked a second time as a pill
+        assert result.count('href="https://public-project.example"') == 1
+        assert "work-link" not in re.sub(r"<style.*?</style>", "", result, flags=re.S)
+
+    def test_name_links_to_github_when_no_live_site(self):
+        from folio.render import render_profile
+        data = _make_enriched_data()
+        data.repos[0].link = None
+        data.repos[0].homepage = None
+        result = render_profile(data, _make_config())
+        assert re.search(r'<a class="work-name" href="https://github\.com/testdev/public-project">', result)
+        assert re.search(r'<a class="work-code" href="https://github\.com/testdev/public-project">', result)
+
+    def test_forked_public_repo_without_site_keeps_both_links_to_github(self):
+        from folio.render import render_profile
+        result = render_profile(_make_enriched_data(), _make_config())
+        assert re.search(r'<a class="work-name" href="https://github\.com/testdev/forked-lib">', result)
+        assert re.search(r'<a class="work-code" href="https://github\.com/testdev/forked-lib">', result)
+
+    def test_private_repo_link_still_shown_as_pill(self):
+        from folio.render import render_profile
+        data = _make_enriched_data()
+        data.repos[1].link = SiteLink(label="App Store", url="https://apps.example/secret")
+        result = render_profile(data, _make_config())
+        assert re.search(r'<a class="work-link" href="https://apps\.example/secret">App Store', result)
+        assert 'href="https://github.com/testdev/secret-tool"' not in result
 
     def test_second_link_absent_for_private_repo(self):
         # secret-tool has no link -> its label must not appear as a second link
@@ -408,3 +434,53 @@ class TestEditorialProfile:
 
         assert isinstance(result, str)
         assert "?" in result
+
+
+# ---------------------------------------------------------------------------
+# Tests: button hover with a custom accent
+# ---------------------------------------------------------------------------
+
+def _style_for(accent):
+    from folio.render import render_style
+    raw = {
+        "profile": {"name": "Test", "social": {}},
+        "ai": {"provider": "anthropic", "model": "claude-sonnet-4-6"},
+        "theme": {"name": "dark", "accent": accent},
+        "stats": {"range": "3mo", "show": []},
+    }
+    return render_style(_make_enriched_data(), ProfileConfig.model_validate(raw))
+
+
+class TestAccentHover:
+    def test_custom_accent_hover_is_darker_than_resting(self):
+        css = _style_for("#ff5500")
+        block = css[css.index("Explicit accent override"):]
+        assert "--accent: #ff5500;" in block
+        m = re.search(r"--accent-ink: color-mix\(in srgb, #ff5500 (\d+)%, #000\);", block)
+        assert m, "hover ink must be a darkened mix of the accent, not the accent itself"
+        assert 50 < int(m.group(1)) < 100
+        assert "--accent-ink: #ff5500;" not in block
+        # the solid button still switches to the ink on hover
+        assert re.search(r"\.btn-solid:hover\s*{\s*background: var\(--accent-ink\);", css)
+
+    def test_no_custom_accent_leaves_themed_hover_untouched(self):
+        css = _style_for(None)
+        assert "Explicit accent override" not in css
+        assert "color-mix" not in css
+        assert "--accent-ink: #ff8a63;" in css      # dark theme default
+        assert "--accent-ink: #b93c1c;" in css      # light theme default
+
+    def test_auto_accent_is_not_an_override(self):
+        assert "color-mix" not in _style_for("auto")
+
+
+class TestAllZeroActivity:
+    def test_all_zero_calendar_renders_activity_with_empty_cells(self):
+        from folio.github import ContribDay
+        from folio.render import render_profile
+        data = _make_enriched_data()
+        data.stats.contribution_weeks = [[ContribDay(count=0, level=0) for _ in range(7)]]
+        data.stats.contribution_total = 0
+        html = render_profile(data, _make_config())
+        assert "0 contributions" in html
+        assert html.count('class="heat-cell" data-level="0"') >= 7

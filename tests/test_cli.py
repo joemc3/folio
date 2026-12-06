@@ -39,7 +39,6 @@ def _make_mock_enriched() -> MagicMock:
     enriched.stats.commits = 0
     enriched.stats.pull_requests = 0
     enriched.stats.issues = 0
-    enriched.stats.stars_earned = 0
     enriched.summaries = {}
     enriched.fork_diffs = {}
     return enriched
@@ -73,7 +72,6 @@ def _make_mock_github_data() -> MagicMock:
     data.stats.commits = 0
     data.stats.pull_requests = 0
     data.stats.issues = 0
-    data.stats.stars_earned = 0
     data.stats.languages = {}
     return data
 
