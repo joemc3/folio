@@ -17,6 +17,8 @@ This codebase plays **two roles** — know which checkout you're in before commi
 Use the venv interpreter directly — **never** `source .venv/bin/activate`.
 
 ```bash
+make check                          # the check: runs the test suite (there is no linter)
+make tidy                           # end-of-session cleanup; this project starts nothing, so it only says so
 .venv/bin/python -m pytest          # run the test suite
 .venv/bin/python -m pytest tests/test_cli.py -k generate   # one test
 .venv/bin/pip install -e ".[dev]"   # editable install with dev deps
@@ -56,8 +58,12 @@ Use the venv interpreter directly — **never** `source .venv/bin/activate`.
 - **No generic AI aesthetic.** No purple gradients, no Inter, no SaaS-landing-page feel. This is a design-forward tool — visual quality is the product. When in doubt, make it distinctive, not "safe."
 - **Use the `frontend-design` skill** for any visual or frontend work (HTML/CSS/SVG templates, the generated site).
 - **Basics before polish.** Core UX flows (`init → generate → preview → push`) must work end-to-end before layering on AI or visual flourishes.
-- **Brainstorm before building.** Use the `brainstorming` skill before features or behavior changes — explore intent first.
-- **Spec is a starting point.** `docs/superpowers/specs/` was quick-drafted; treat every detail as up for evaluation, not gospel.
+- **Settle the intent first.** Before a feature or behavior change, agree with Joe what it is for and what done looks like; implementation details you can infer from the code are not worth asking about.
+- **Size the process to the work.** Small and clear: do it. Medium: agree the approach in chat, then build. Multi-session or hard to reverse: a short spec Joe reads, then a lean plan.
+- **Tests are written with the code.** Every change ends green on `make check`; strict test-first is not required.
+- **One independent review of the whole branch** (`/code-review`) before the pull request, not a reviewer per task. Re-read an older plan against the current code before building from it.
+- **Spec is a starting point.** `docs/superpowers/specs/` was quick-drafted; treat every detail as up for evaluation, not gospel. Specs and plans stay in `docs/superpowers/`.
+- **Config entries Folio doesn't know are dropped with a warning, not an error** (`StatsSection` drops unknown `stats.show` names; `ProfileConfig.warnings()` reports them, and `generate` and `status` print them).
 
 ## Where things live
 

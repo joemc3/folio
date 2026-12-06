@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 import yaml
-from pydantic import BaseModel, field_validator, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 
 # ---------------------------------------------------------------------------
@@ -171,17 +171,23 @@ class StatsSection(BaseModel):
             )
         return v
 
-    @field_validator("show", mode="before")
+    # Stat names the config listed that Folio does not provide. Filled by
+    # ``split_unknown_stats``; never read from or written to the YAML file.
+    dropped_stats: list[str] = Field(default_factory=list, exclude=True)
+
+    @model_validator(mode="before")
     @classmethod
-    def validate_show(cls, v: Any) -> Any:
-        if not isinstance(v, list):
-            return v
-        for item in v:
-            if item not in VALID_STATS:
-                raise ValueError(
-                    f"Invalid stat {item!r}. Must be one of: {', '.join(sorted(VALID_STATS))}"
-                )
-        return v
+    def split_unknown_stats(cls, data: Any) -> Any:
+        """Leave unknown stat names out of ``show`` and remember them.
+
+        A stat Folio no longer provides (``stars_earned``) or one that is
+        misspelt must not stop a run; ``ProfileConfig.warnings()`` reports it.
+        """
+        if not isinstance(data, dict) or not isinstance(data.get("show"), list):
+            return data
+        shown = [s for s in data["show"] if isinstance(s, str) and s in VALID_STATS]
+        dropped = [str(s) for s in data["show"] if not (isinstance(s, str) and s in VALID_STATS)]
+        return {**data, "show": shown, "dropped_stats": dropped}
 
     @field_validator("activity_range")
     @classmethod
@@ -226,6 +232,16 @@ class ProfileConfig(BaseModel):
     repos: ReposSection = ReposSection()
     stats: StatsSection = StatsSection()
     theme: ThemeSection = ThemeSection()
+
+    def warnings(self) -> list[str]:
+        """Human-readable warnings about config entries that were ignored."""
+        out = []
+        for name in self.stats.dropped_stats:
+            out.append(
+                f"Unknown stat {name!r} in stats.show was dropped. "
+                f"Known stats: {', '.join(sorted(VALID_STATS))}."
+            )
+        return out
 
 
 # ---------------------------------------------------------------------------

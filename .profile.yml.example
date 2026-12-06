@@ -44,7 +44,7 @@ repos:
 stats:
   range: 3mo              # 1mo | 3mo | 1yr | alltime  (stat totals window)
   activity_range: 3mo     # 3mo | 6mo | 1yr            (contribution heatmap window)
-  show:
+  show:                   # a name Folio doesn't know (e.g. the removed stars_earned) is dropped with a warning
     - commits
     - pull_requests
     - issues
