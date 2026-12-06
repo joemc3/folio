@@ -211,7 +211,10 @@ def _build_repo_data(
     readme_text = _fetch_readme(repo)
     recent_commits = _fetch_recent_commits(repo, since=None)
 
-    homepage = getattr(repo, "homepage", None) or None
+    homepage = (getattr(repo, "homepage", None) or "").strip() or None
+    if homepage and "://" not in homepage:
+        # GitHub lets people save "example.com"; as an href that would be a relative link.
+        homepage = "https://" + homepage
     if config_link is not None:
         link = config_link
     elif homepage:

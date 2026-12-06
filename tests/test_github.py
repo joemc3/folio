@@ -471,6 +471,27 @@ class TestSecondLink:
         assert result.repos[0].homepage is None
 
 
+class TestHomepageScheme:
+    @pytest.mark.parametrize("raw,expected", [
+        ("example.com", "https://example.com"),
+        ("  example.com/app ", "https://example.com/app"),
+        ("http://example.com", "http://example.com"),
+        ("https://example.com", "https://example.com"),
+        ("", None),
+        ("   ", None),
+        (None, None),
+    ])
+    def test_homepage_without_scheme_becomes_absolute(self, raw, expected):
+        from folio.github import fetch_github_data
+        repo = _make_mock_repo(name="folio", homepage=raw)
+        mock_gh = _make_mock_github([repo])
+        with patch("folio.github.get_github_token", return_value="t"), \
+             patch("folio.github.Github", return_value=mock_gh):
+            rd = fetch_github_data(_make_config(include=[{"name": "folio"}])).repos[0]
+        assert rd.homepage == expected
+        assert (rd.link.url if rd.link else None) == expected
+
+
 class TestSecondLinkAttributeStyleAndEmpty:
     """Config entries arrive as pydantic RepoEntry objects in real use (attribute access)."""
 

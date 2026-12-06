@@ -11,7 +11,7 @@
   <line x1="{{ 40 + loop.index0 * col }}" y1="30" x2="{{ 40 + loop.index0 * col }}" y2="82" stroke="{{ pal.border }}"/>
   {% endif %}
   <text x="{{ x }}" y="62" font-family="{{ svg_sans }}" font-size="32" font-weight="700" letter-spacing="-0.5" fill="{{ pal.fg }}">{{ value | e }}</text>
-  <text x="{{ x }}" y="84" font-family="{{ svg_mono }}" font-size="11" letter-spacing="1" fill="{{ pal.fg_dim }}">{{ label | upper | e }}</text>
+  <text x="{{ x }}" y="84" font-family="{{ svg_mono }}" font-size="11" letter-spacing="1" fill="{{ pal.label }}">{{ label | upper | e }}</text>
   {% endfor %}
 </svg>
 {% endif %}

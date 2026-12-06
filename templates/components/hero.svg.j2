@@ -1,17 +1,18 @@
 {#- Masthead card: the site's first screen, as a README image. System fonts only (GitHub strips external ones). -#}
 {% set full_name = (profile.name if profile and profile.name else (user.name or user.login)) or "?" %}
 {% set first = (full_name.split() or ["?"])[0] %}
-{% set size = [(640 / (first | length * 0.56)) | int, 92] | min %}
+{% set size = [(640 / (first | length * 0.62)) | int, 92] | min %}
 {% set base = 60 + (size * 0.82) | int %}
-{% set tag_lines = ((profile.tagline | truncate(110, True, "…") | wordwrap(46)).split("\n"))[:2] if profile and profile.tagline else [] %}
+{% set raw_lines = (profile.tagline | wordwrap(46)).split("\n") if profile and profile.tagline else [] %}
+{% set tag_lines = raw_lines[:1] + ([raw_lines[1] if raw_lines | length == 2 else (raw_lines[1][:44] ~ "…")] if raw_lines | length > 1 else []) %}
 {% set site = user.login ~ ".github.io/" ~ user.login %}
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 292" width="800" height="292" role="img" aria-label="{{ full_name | e }}">
   <title>{{ full_name | e }}</title>
   <rect x="0.5" y="0.5" width="799" height="291" rx="10" fill="{{ pal.bg }}" stroke="{{ pal.border }}"/>
 
-  <text x="40" y="46" font-family="{{ svg_mono }}" font-size="12" letter-spacing="2" fill="{{ pal.fg_dim }}">PORTFOLIO — {{ generated_at[:4] }}</text>
+  <text x="40" y="46" font-family="{{ svg_mono }}" font-size="12" letter-spacing="2" fill="{{ pal.label }}">PORTFOLIO — {{ generated_at[:4] }}</text>
   {% if profile and profile.available_for_work %}
-  <text x="760" y="46" text-anchor="end" font-family="{{ svg_mono }}" font-size="12" letter-spacing="2" fill="{{ pal.accent }}">● AVAILABLE FOR WORK</text>
+  <text x="760" y="46" text-anchor="end" font-family="{{ svg_mono }}" font-size="12" letter-spacing="2" fill="{{ pal.accent_text }}">● AVAILABLE FOR WORK</text>
   {% endif %}
 
   <text x="40" y="{{ base }}" font-family="{{ svg_serif }}" font-size="{{ size }}" letter-spacing="-2" fill="{{ pal.fg }}">{{ first | e }}</text>
@@ -19,12 +20,12 @@
   <text x="40" y="{{ base + 42 + loop.index0 * 30 }}" font-family="{{ svg_serif }}" font-style="italic" font-size="25" fill="{{ pal.fg_mid }}">{{ line | e }}</text>
   {% endfor %}
 
-  <circle cx="708" cy="{{ base - 26 }}" r="49" fill="{{ pal.accent }}"/>
+  <circle cx="708" cy="{{ base - 26 }}" r="49" fill="{{ pal.solid }}"/>
   <text x="708" y="{{ base - 10 }}" text-anchor="middle" font-family="{{ svg_serif }}" font-size="46" fill="{{ pal.on_accent }}">{{ first[0] | upper | e }}</text>
 
   <line x1="40" y1="232" x2="760" y2="232" stroke="{{ pal.fg }}" stroke-width="2"/>
 
-  <rect x="40" y="248" width="148" height="34" rx="11" fill="{{ pal.accent }}"/>
+  <rect x="40" y="248" width="148" height="34" rx="11" fill="{{ pal.solid }}"/>
   <text x="114" y="270" text-anchor="middle" font-family="{{ svg_sans }}" font-size="14" font-weight="600" fill="{{ pal.on_accent }}">Full profile ↗</text>
-  <text x="760" y="270" text-anchor="end" font-family="{{ svg_mono }}" font-size="12" fill="{{ pal.fg_dim }}">{{ site | e }}</text>
+  <text x="760" y="270" text-anchor="end" font-family="{{ svg_mono }}" font-size="12" fill="{{ pal.label }}">{{ site | e }}</text>
 </svg>

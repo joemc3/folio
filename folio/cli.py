@@ -105,19 +105,33 @@ def _copy_fonts(cwd: Path) -> None:
 
 def _render_svg_components(enriched: object, config: object, cwd: Path) -> None:
     """Render the README cards, one file per colour variant. A card with nothing
-    to show (no stats, no languages) renders empty and is not written."""
+    to show (no stats, no languages) renders empty and is not written.
+
+    Cards Folio owns that this run does not write (a variant the theme no longer
+    uses, a card with no content now, the old single ``dist/hero.svg``) are
+    removed, so ``push`` never commits stale ones.
+    """
     templates_dir = Path(__file__).parent.parent / "templates"
+    wanted = _card_variants(config)
     for template_name, stem in _COMPONENT_TEMPLATES:
         template_path = templates_dir / "components" / template_name
         if not template_path.exists():
             continue
-        for variant in _card_variants(config):
-            svg = render_svg(template_name, enriched, config, variant=variant)
-            if not svg.strip():
-                continue
+        for variant in ("light", "dark"):
             out_path = cwd / "dist" / variant / f"{stem}.svg"
-            out_path.parent.mkdir(parents=True, exist_ok=True)
-            out_path.write_text(svg.strip() + "\n", encoding="utf-8")
+            svg = (
+                render_svg(template_name, enriched, config, variant=variant)
+                if variant in wanted
+                else ""
+            )
+            if svg.strip():
+                out_path.parent.mkdir(parents=True, exist_ok=True)
+                out_path.write_text(svg.strip() + "\n", encoding="utf-8")
+            elif out_path.exists():
+                out_path.unlink()
+    legacy = cwd / "dist" / "hero.svg"
+    if legacy.exists():
+        legacy.unlink()
 
 
 def _collect_fork_diffs(github_data: object, config: object) -> dict[str, str]:

@@ -365,5 +365,18 @@ class TestRenderedCards:
         from folio.render import render_readme
         data, cfg = self._inputs("auto", ["commits", "top_languages"])
         _render_svg_components(data, cfg, tmp_path)
-        for ref in re.findall(r'(?:src|srcset)="(dist/[^"]+)"', render_readme(data, cfg)):
+        refs = re.findall(r'(?:src|srcset)="(dist/[^"]+)"', render_readme(data, cfg))
+        assert len(refs) == 6                       # three cards x light + dark
+        for ref in refs:
             assert (tmp_path / ref).is_file(), ref
+
+    def test_stale_cards_are_removed(self, tmp_path):
+        from folio.cli import _render_svg_components
+        data, cfg = self._inputs("auto", ["commits", "top_languages"])
+        _render_svg_components(data, cfg, tmp_path)
+        (tmp_path / "dist" / "hero.svg").write_text("<svg/>")      # old single-file layout
+        # theme becomes dark and the language card goes away
+        data, cfg = self._inputs("dark", ["commits"])
+        _render_svg_components(data, cfg, tmp_path)
+        written = sorted(str(p.relative_to(tmp_path)) for p in (tmp_path / "dist").rglob("*.svg"))
+        assert written == ["dist/dark/hero.svg", "dist/dark/stats_card.svg"]

@@ -14,7 +14,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 {{ height }}" width="800" height="{{ height }}" role="img" aria-label="Languages">
   <title>Languages</title>
   <rect x="0.5" y="0.5" width="799" height="{{ height - 1 }}" rx="10" fill="{{ pal.bg }}" stroke="{{ pal.border }}"/>
-  <text x="40" y="38" font-family="{{ svg_mono }}" font-size="12" letter-spacing="2" fill="{{ pal.fg_dim }}">STACK</text>
+  <text x="40" y="38" font-family="{{ svg_mono }}" font-size="12" letter-spacing="2" fill="{{ pal.label }}">STACK</text>
 
   {% set bar = namespace(x=40) %}
   {% for lang, pct in langs %}

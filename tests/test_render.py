@@ -549,37 +549,74 @@ class TestReadmeCards:
         from folio.render import render_style
         css = render_style(_card_data(), _card_config())
         light, dark = _svg("hero", "light"), _svg("hero", "dark")
-        for token in ("#f7f3ea", "#1c1813", "#dd4d27"):
+        for token in ("#f7f3ea", "#1c1813", "#b93c1c"):      # light: bg, ink, the site's deeper accent
             assert token in light and token in css
         for token in ("#17130c", "#f1e9db", "#ff6a3c"):
             assert token in dark and token in css
-        assert "#dd4d27" not in dark and "#ff6a3c" not in light
+        assert "#ff6a3c" not in light and "#b93c1c" not in dark
 
     def test_every_palette_value_is_in_the_stylesheet(self):
         from folio.colors import EDITORIAL_PALETTES
         from folio.render import render_style
         css = render_style(_card_data(), _card_config()).lower()
+        assert all("accent_ink" in p for p in EDITORIAL_PALETTES.values())
         for name, palette in EDITORIAL_PALETTES.items():
             for key, value in palette.items():
                 assert value in css, f"{name}.{key} {value} drifted from style.css.j2"
 
-    def test_text_on_accent_is_readable_in_both_variants(self):
-        def lum(h):
-            h = h.lstrip("#")
-            c = [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]
-            c = [x / 12.92 if x <= 0.03928 else ((x + 0.055) / 1.055) ** 2.4 for x in c]
-            return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
-
-        def contrast(a, b):
-            la, lb = sorted((lum(a), lum(b)), reverse=True)
-            return (la + 0.05) / (lb + 0.05)
-
-        from folio.colors import editorial_palette
+    def test_small_text_meets_wcag_aa_in_both_variants(self):
+        from folio.colors import contrast_ratio, editorial_palette
         for theme in ("light", "dark"):
             p = editorial_palette(theme)
-            assert contrast(p["on_accent"], p["accent"]) >= 4.0, theme
-            assert contrast(p["fg"], p["bg"]) >= 7, theme
-            assert contrast(p["fg_dim"], p["bg"]) >= 3.5, theme   # the site's own secondary-label token
+            assert contrast_ratio(p["on_accent"], p["solid"]) >= 4.5, theme   # button, monogram
+            assert contrast_ratio(p["fg"], p["bg"]) >= 7, theme
+            assert contrast_ratio(p["fg_mid"], p["bg"]) >= 7, theme
+            assert contrast_ratio(p["label"], p["bg"]) >= 4.5, theme          # mono labels
+            assert contrast_ratio(p["accent_text"], p["bg"]) >= 4.5, theme    # "available" badge
+
+    @pytest.mark.parametrize("accent", ["#ffee00", "#001a4d", "#ffffff", "#000000", "#f0c"])
+    @pytest.mark.parametrize("theme", ["light", "dark"])
+    def test_custom_hex_accent_always_leaves_readable_text(self, accent, theme):
+        from folio.colors import contrast_ratio, editorial_palette
+        p = editorial_palette(theme, accent)
+        assert p["accent"] == accent
+        assert contrast_ratio(p["on_accent"], p["solid"]) >= 4.5     # label on button / monogram
+        assert contrast_ratio(p["accent_text"], p["bg"]) >= 3.0      # accent as text on the card
+
+    def test_named_accent_is_accepted_with_white_text(self):
+        from folio.colors import editorial_palette
+        p = editorial_palette("dark", "tomato")
+        assert p["accent"] == "tomato" and p["on_accent"] == "#ffffff"
+
+    def test_light_default_button_uses_the_deeper_site_shade(self):
+        from folio.colors import editorial_palette
+        p = editorial_palette("light")
+        assert p["solid"] == "#b93c1c" and p["on_accent"] == "#ffffff"
+        d = editorial_palette("dark")
+        assert d["solid"] == "#ff6a3c" and d["on_accent"] == d["bg"]
+
+    def test_unsafe_accent_is_ignored(self):
+        from folio.colors import editorial_palette
+        bad = '#fff" onload="x'
+        assert editorial_palette("dark", bad)["accent"] == "#ff6a3c"
+        svg = _svg("hero", "dark", _card_config(accent=bad))
+        ET.fromstring(svg)
+        assert "onload" not in svg
+
+    def test_long_tagline_is_cut_with_an_ellipsis_not_mid_sentence(self):
+        config = _card_config()
+        config.profile.tagline = "Full-stack engineer building offline-first mobile apps, self-hosted tools and small things"
+        svg = _svg("hero", "light", config)
+        texts = re.findall(r'font-style="italic"[^>]*>([^<]*)<', svg)
+        assert len(texts) == 2 and texts[1].endswith("…")
+        config.profile.tagline = "Short one that wraps onto a second line, fully shown ok"
+        texts = re.findall(r'font-style="italic"[^>]*>([^<]*)<', _svg("hero", "light", config))
+        assert len(texts) == 2 and not texts[1].endswith("…") and texts[1].endswith("ok")
+
+    def test_language_names_are_escaped(self):
+        svg = _svg("language_chart", "dark", data=_card_data({"C<script>&": 100.0}))
+        ET.fromstring(svg)
+        assert "<script" not in svg and "C&lt;script&gt;&amp;" in svg
 
     def test_custom_accent_reaches_the_cards(self):
         svg = _svg("hero", "dark", _card_config(accent="#2d6a4f"))

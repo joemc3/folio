@@ -15,6 +15,7 @@ from folio.colors import (
     editorial_palette,
     get_accent_from_languages,
     get_language_color,
+    safe_color,
 )
 
 # Templates directory is at the repo root level (parent of the folio package)
@@ -58,7 +59,7 @@ def _build_context(data: Any, config: Any) -> dict[str, Any]:
     # Editorial accent: only an explicit hex overrides the themed default.
     # auto/None falls through to the terracotta baked into the token blocks.
     raw_accent = getattr(theme_section, "accent", None) if theme_section else None
-    accent_override = raw_accent if (raw_accent and raw_accent != "auto") else None
+    accent_override = safe_color(raw_accent) if (raw_accent and raw_accent != "auto") else None
 
     # Profile section
     profile_section = getattr(config, "profile", None)
