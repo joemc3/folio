@@ -39,7 +39,6 @@ def _make_mock_enriched() -> MagicMock:
     enriched.stats.commits = 0
     enriched.stats.pull_requests = 0
     enriched.stats.issues = 0
-    enriched.stats.stars_earned = 0
     enriched.summaries = {}
     enriched.fork_diffs = {}
     return enriched
@@ -73,7 +72,6 @@ def _make_mock_github_data() -> MagicMock:
     data.stats.commits = 0
     data.stats.pull_requests = 0
     data.stats.issues = 0
-    data.stats.stars_earned = 0
     data.stats.languages = {}
     return data
 
@@ -324,3 +322,61 @@ class TestUnknownStatWarning:
         assert result.exception is None or isinstance(result.exception, SystemExit)
         assert "[/x]" in result.output
         assert "[bold]y" in result.output
+
+
+# ---------------------------------------------------------------------------
+# README cards on disk
+# ---------------------------------------------------------------------------
+
+class TestRenderedCards:
+    @staticmethod
+    def _inputs(theme, show):
+        from folio.config import ProfileConfig
+        from tests.test_render import _make_enriched_data
+        data = _make_enriched_data()
+        data.stats.languages = {"Python": 70.0, "Go": 30.0}
+        cfg = ProfileConfig.model_validate({
+            "profile": {"name": "Test", "social": {}},
+            "ai": {"provider": "anthropic", "model": "x"},
+            "theme": {"name": theme}, "stats": {"show": show},
+        })
+        return data, cfg
+
+    def test_auto_theme_writes_light_and_dark_for_every_card(self, tmp_path):
+        from folio.cli import _render_svg_components
+        data, cfg = self._inputs("auto", ["commits", "top_languages"])
+        _render_svg_components(data, cfg, tmp_path)
+        written = sorted(str(p.relative_to(tmp_path)) for p in (tmp_path / "dist").rglob("*.svg"))
+        assert written == [f"dist/{v}/{c}.svg" for v in ("dark", "light")
+                           for c in ("hero", "language_chart", "stats_card")]
+        assert "#17130c" in (tmp_path / "dist/dark/hero.svg").read_text()
+        assert "#f7f3ea" in (tmp_path / "dist/light/hero.svg").read_text()
+
+    def test_explicit_theme_writes_one_variant_and_skips_empty_cards(self, tmp_path):
+        from folio.cli import _render_svg_components
+        data, cfg = self._inputs("light", [])
+        _render_svg_components(data, cfg, tmp_path)
+        written = [str(p.relative_to(tmp_path)) for p in (tmp_path / "dist").rglob("*.svg")]
+        assert written == ["dist/light/hero.svg"]
+
+    def test_every_file_the_readme_references_is_written(self, tmp_path):
+        import re
+        from folio.cli import _render_svg_components
+        from folio.render import render_readme
+        data, cfg = self._inputs("auto", ["commits", "top_languages"])
+        _render_svg_components(data, cfg, tmp_path)
+        refs = re.findall(r'(?:src|srcset)="(dist/[^"]+)"', render_readme(data, cfg))
+        assert len(refs) == 6                       # three cards x light + dark
+        for ref in refs:
+            assert (tmp_path / ref).is_file(), ref
+
+    def test_stale_cards_are_removed(self, tmp_path):
+        from folio.cli import _render_svg_components
+        data, cfg = self._inputs("auto", ["commits", "top_languages"])
+        _render_svg_components(data, cfg, tmp_path)
+        (tmp_path / "dist" / "hero.svg").write_text("<svg/>")      # old single-file layout
+        # theme becomes dark and the language card goes away
+        data, cfg = self._inputs("dark", ["commits"])
+        _render_svg_components(data, cfg, tmp_path)
+        written = sorted(str(p.relative_to(tmp_path)) for p in (tmp_path / "dist").rglob("*.svg"))
+        assert written == ["dist/dark/hero.svg", "dist/dark/stats_card.svg"]

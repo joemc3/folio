@@ -339,6 +339,27 @@ def test_repo_entry_without_link_is_none():
     from folio.config import RepoEntry
     assert RepoEntry.from_flexible("folio").link is None
 
+def test_repo_entry_link_missing_a_field_fails_validation():
+    from pydantic import ValidationError
+    from folio.config import RepoEntry
+    with pytest.raises(ValidationError):
+        RepoEntry.from_flexible({"name": "folio", "link": {"label": "Site"}})
+    with pytest.raises(ValidationError):
+        RepoEntry.from_flexible({"name": "folio", "link": {"url": "https://x.dev"}})
+
+def test_repo_entry_link_empty_strings_are_accepted_as_written():
+    # Config validation does not police emptiness; fetch_github_data ignores such a link
+    # (see TestSecondLinkAttributeStyleAndEmpty in test_github.py).
+    from folio.config import RepoEntry
+    entry = RepoEntry.from_flexible({"name": "folio", "link": {"label": "", "url": ""}})
+    assert (entry.link.label, entry.link.url) == ("", "")
+
+def test_repo_entry_link_survives_from_flexible_round_trip():
+    from folio.config import RepoEntry
+    first = RepoEntry.from_flexible({"name": "folio", "link": {"label": "Site", "url": "https://x.dev"}})
+    assert RepoEntry.from_flexible(first) is first
+    assert first.link.url == "https://x.dev"
+
 def test_activity_range_defaults_to_3mo():
     from folio.config import StatsSection
     assert StatsSection().activity_range == "3mo"

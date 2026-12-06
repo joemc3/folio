@@ -84,7 +84,7 @@
             {% if repo.is_private %}
             <span class="work-name">{{ repo.name }}</span>
             {% else %}
-            <a class="work-name" href="{{ repo.html_url }}">{{ repo.name }}</a>
+            <a class="work-name" href="{{ repo.link.url if repo.link else repo.html_url }}">{{ repo.name }}</a>
             {% endif %}
             {% if repo.is_private %}<span class="tag tag-private">private</span>{% endif %}
             {% if repo.is_fork %}<span class="tag tag-fork">fork</span>{% endif %}
@@ -113,7 +113,7 @@
           {% if not repo.is_private %}
           <a class="work-code" href="{{ repo.html_url }}">Code <span aria-hidden="true">↗</span></a>
           {% endif %}
-          {% if repo.link %}
+          {% if repo.link and repo.is_private %}
           <a class="work-link" href="{{ repo.link.url }}">{{ repo.link.label }} <span aria-hidden="true">↗</span></a>
           {% endif %}
         </div>

@@ -61,9 +61,19 @@ def _print_config_warnings(cfg: ProfileConfig) -> None:
         console.print(f"[yellow]Warning:[/yellow] {escape(message)}")
 
 
+# README cards: template -> file stem. Each is written once per colour variant
+# (dist/light/<stem>.svg, dist/dark/<stem>.svg); the README picks one.
 _COMPONENT_TEMPLATES = [
-    ("hero.svg.j2", "dist/hero.svg"),
+    ("hero.svg.j2", "hero"),
+    ("stats_card.svg.j2", "stats_card"),
+    ("language_chart.svg.j2", "language_chart"),
 ]
+
+
+def _card_variants(config: object) -> list[str]:
+    """Colour variants to write: both for an auto theme, else the configured one."""
+    theme = getattr(getattr(config, "theme", None), "name", "dark")
+    return ["light", "dark"] if theme == "auto" else [theme]
 
 
 def _write_outputs(
@@ -94,19 +104,34 @@ def _copy_fonts(cwd: Path) -> None:
 
 
 def _render_svg_components(enriched: object, config: object, cwd: Path) -> None:
-    """Render SVG component templates that have content."""
+    """Render the README cards, one file per colour variant. A card with nothing
+    to show (no stats, no languages) renders empty and is not written.
+
+    Cards Folio owns that this run does not write (a variant the theme no longer
+    uses, a card with no content now, the old single ``dist/hero.svg``) are
+    removed, so ``push`` never commits stale ones.
+    """
     templates_dir = Path(__file__).parent.parent / "templates"
-    for template_name, output_rel in _COMPONENT_TEMPLATES:
+    wanted = _card_variants(config)
+    for template_name, stem in _COMPONENT_TEMPLATES:
         template_path = templates_dir / "components" / template_name
         if not template_path.exists():
             continue
-        content = template_path.read_text(encoding="utf-8").strip()
-        if not content:
-            continue
-        svg = render_svg(template_name, enriched, config)
-        out_path = cwd / output_rel
-        out_path.parent.mkdir(parents=True, exist_ok=True)
-        out_path.write_text(svg, encoding="utf-8")
+        for variant in ("light", "dark"):
+            out_path = cwd / "dist" / variant / f"{stem}.svg"
+            svg = (
+                render_svg(template_name, enriched, config, variant=variant)
+                if variant in wanted
+                else ""
+            )
+            if svg.strip():
+                out_path.parent.mkdir(parents=True, exist_ok=True)
+                out_path.write_text(svg.strip() + "\n", encoding="utf-8")
+            elif out_path.exists():
+                out_path.unlink()
+    legacy = cwd / "dist" / "hero.svg"
+    if legacy.exists():
+        legacy.unlink()
 
 
 def _collect_fork_diffs(github_data: object, config: object) -> dict[str, str]:

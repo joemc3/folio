@@ -1,14 +1,33 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 60" fill="none">
-  {% set ns = namespace(offset=0, lx=40) %}
-  {% for lang, pct in stats.languages.items() %}
-  {% set seg_width = (pct / 100 * 720) | round | int %}
-  <rect x="{{ 40 + ns.offset }}" y="10" width="{{ seg_width }}" height="4" fill="{{ lang_color(lang) }}"/>
-  {% set ns.offset = ns.offset + seg_width + 2 %}
+{#- Stack card: the site's language pills plus a proportion bar. Renders nothing without languages. -#}
+{% if show_languages %}
+{% set langs = stats.languages.items() | list %}
+{% set total = (langs | map(attribute=1) | sum) or 1 %}
+{# pill layout, wrapping at the 720px column #}
+{% set lay = namespace(x=0, row=0, items=[]) %}
+{% for lang, pct in langs %}
+  {% set w = 46 + (lang | length * 7.4) | round | int %}
+  {% if lay.x + w > 720 and lay.x > 0 %}{% set lay.x = 0 %}{% set lay.row = lay.row + 1 %}{% endif %}
+  {% set lay.items = lay.items + [(lang, pct, lay.x, lay.row, w)] %}
+  {% set lay.x = lay.x + w + 10 %}
+{% endfor %}
+{% set height = 112 + lay.row * 40 %}
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 {{ height }}" width="800" height="{{ height }}" role="img" aria-label="Languages">
+  <title>Languages</title>
+  <rect x="0.5" y="0.5" width="799" height="{{ height - 1 }}" rx="10" fill="{{ pal.bg }}" stroke="{{ pal.border }}"/>
+  <text x="40" y="38" font-family="{{ svg_mono }}" font-size="12" letter-spacing="2" fill="{{ pal.label }}">STACK</text>
+
+  {% set bar = namespace(x=40) %}
+  {% for lang, pct in langs %}
+  {% set seg = [((pct / total * 720) - 2) | round | int, 2] | max %}
+  <rect x="{{ bar.x }}" y="50" width="{{ seg }}" height="6" rx="3" fill="{{ lang | lang_color }}"/>
+  {% set bar.x = bar.x + seg + 2 %}
   {% endfor %}
-  {% set ns.lx = 40 %}
-  {% for lang, pct in stats.languages.items() %}
-  <rect x="{{ ns.lx }}" y="28" width="8" height="8" fill="{{ lang_color(lang) }}"/>
-  <text x="{{ ns.lx + 12 }}" y="36" font-family="ui-monospace, monospace" font-size="11" fill="#888899">{{ lang }} {{ pct }}%</text>
-  {% set ns.lx = ns.lx + (lang | length * 7) + (pct | string | length * 7) + 36 %}
+
+  {% for lang, pct, x, row, w in lay.items %}
+  {% set y = 72 + row * 40 %}
+  <rect x="{{ 40 + x }}" y="{{ y }}" width="{{ w }}" height="30" rx="15" fill="none" stroke="{{ pal.border_strong }}"/>
+  <circle cx="{{ 40 + x + 19 }}" cy="{{ y + 15 }}" r="4" fill="{{ lang | lang_color }}" stroke="{{ pal.border_strong }}"/>
+  <text x="{{ 40 + x + 31 }}" y="{{ y + 19.5 }}" font-family="{{ svg_sans }}" font-size="13" font-weight="500" fill="{{ pal.fg_mid }}">{{ lang | e }}</text>
   {% endfor %}
 </svg>
+{% endif %}

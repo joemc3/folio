@@ -58,7 +58,6 @@ def mock_github_data():
             pull_requests=8,
             issues=12,
             streak_days=21,
-            stars_earned=5,
             languages={"Python": 60.0, "Go": 40.0},
         ),
     )
